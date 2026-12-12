@@ -1,3 +1,9 @@
+# =============================================================================
+# TechnoDev - CI Pipeline
+# LKS Nasional 2026 · Cloud Computing · Modul 3
+# Task 16: Build + test on pull request
+# =============================================================================
+
 name: CI Pipeline
 
 on:

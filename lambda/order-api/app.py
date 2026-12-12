@@ -30,19 +30,40 @@ def get_cognito_claims(event):
         return {}
 
 
-def get_db_connection():
-    host = os.environ.get("DB_HOST", "localhost")
-    port = os.environ.get("DB_PORT", "5432")
-    dbname = os.environ.get("DB_NAME", "devopsdb")
-    user = os.environ.get("DB_USER", "devopsadmin")
-    password = os.environ.get("DB_PASSWORD", "password")
+_DB_SECRET_CACHE = None
 
+
+def get_db_credentials():
+    """Ambil kredensial RDS dari Secrets Manager (devops/rds-credentials).
+
+    Jika secret belum dibuat, pakai environment variable DB_* sebagai cadangan.
+    """
+    global _DB_SECRET_CACHE
+    if _DB_SECRET_CACHE is None:
+        try:
+            sm = boto3.client("secretsmanager", region_name=os.environ.get("AWS_REGION", "us-west-2"))
+            secret = sm.get_secret_value(SecretId=os.environ.get("DB_SECRET_ID", "devops/rds-credentials"))
+            _DB_SECRET_CACHE = json.loads(secret["SecretString"])
+        except Exception:
+            return {
+                "host": os.environ.get("DB_HOST", "localhost"),
+                "port": os.environ.get("DB_PORT", "5432"),
+                "dbname": os.environ.get("DB_NAME", "devopsdb"),
+                "username": os.environ.get("DB_USER", "devopsadmin"),
+                "password": os.environ.get("DB_PASSWORD", ""),
+            }
+    return _DB_SECRET_CACHE
+
+
+def get_db_connection():
+    """Create a database connection using credentials from AWS Secrets Manager."""
+    creds = get_db_credentials()
     conn = psycopg2.connect(
-        host=host,
-        port=int(port),
-        dbname=dbname,
-        user=user,
-        password=password,
+        host=creds["host"],
+        port=int(creds.get("port", 5432)),
+        dbname=creds.get("dbname", "devopsdb"),
+        user=creds.get("username", "devopsadmin"),
+        password=creds["password"],
         connect_timeout=10,
     )
     conn.autocommit = False

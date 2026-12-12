@@ -38,25 +38,29 @@ jobs:
       # ----------------------------------------------------------------
       - name: Build Docker image - user-api
         run: |
-          docker build -t ${ECR_REGISTRY}/${PREFIX}/user-api:latest \
+          docker build --platform linux/amd64 --provenance=false \
+                       -t ${ECR_REGISTRY}/${PREFIX}/user-api:latest \
                        -t ${ECR_REGISTRY}/${PREFIX}/user-api:${GITHUB_SHA::8} \
                        lambda/user-api/
 
       - name: Build Docker image - order-api
         run: |
-          docker build -t ${ECR_REGISTRY}/${PREFIX}/order-api:latest \
+          docker build --platform linux/amd64 --provenance=false \
+                       -t ${ECR_REGISTRY}/${PREFIX}/order-api:latest \
                        -t ${ECR_REGISTRY}/${PREFIX}/order-api:${GITHUB_SHA::8} \
                        lambda/order-api/
 
       - name: Build Docker image - notification-worker
         run: |
-          docker build -t ${ECR_REGISTRY}/${PREFIX}/notif-worker:latest \
+          docker build --platform linux/amd64 --provenance=false \
+                       -t ${ECR_REGISTRY}/${PREFIX}/notif-worker:latest \
                        -t ${ECR_REGISTRY}/${PREFIX}/notif-worker:${GITHUB_SHA::8} \
                        lambda/notification-worker/
 
       - name: Build Docker image - websocket-api
         run: |
-          docker build -t ${ECR_REGISTRY}/${PREFIX}/websocket-api:latest \
+          docker build --platform linux/amd64 --provenance=false \
+                       -t ${ECR_REGISTRY}/${PREFIX}/websocket-api:latest \
                        -t ${ECR_REGISTRY}/${PREFIX}/websocket-api:${GITHUB_SHA::8} \
                        lambda/websocket-api/
 
@@ -135,10 +139,17 @@ jobs:
             S3_KEY="deployments/${GITHUB_SHA::8}/frontend.zip"
             BUCKET="${PREFIX}-assets-${ACCOUNT_ID}"
 
+            # Create the assets bucket if it does not exist yet
+            aws s3api create-bucket \
+              --bucket ${BUCKET} \
+              --region ${AWS_REGION} \
+              --create-bucket-configuration LocationConstraint=${AWS_REGION} \
+              2>/dev/null || true
+
             # Upload to S3 and start deployment
             aws s3 cp frontend.zip "s3://${BUCKET}/${S3_KEY}" --region ${AWS_REGION}
 
-            DEPLOYMENT_ID=$(aws amplify create-deployment \
+            JOB_ID=$(aws amplify create-deployment \
               --app-id ${APP_ID} \
               --branch-name main \
               --region ${AWS_REGION} \
@@ -147,11 +158,12 @@ jobs:
             aws amplify start-deployment \
               --app-id ${APP_ID} \
               --branch-name main \
-              --deployment-id ${DEPLOYMENT_ID} \
+              --job-id ${JOB_ID} \
               --source-url "s3://${BUCKET}/${S3_KEY}" \
+              --source-url-type ZIP \
               --region ${AWS_REGION}
 
-            echo "Frontend deployment started: ${DEPLOYMENT_ID}"
+            echo "Frontend deployment started: ${JOB_ID}"
 
             # Cleanup
             rm -f frontend.zip
