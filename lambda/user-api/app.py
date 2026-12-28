@@ -20,7 +20,7 @@ import psycopg2
 from psycopg2.extras import RealDictCursor
 
 SCHEMA_FILE = os.path.join(os.path.dirname(os.path.abspath(__file__)), "schema.sql")
-DB_SECRET_ID = os.environ["DB_SECRET_ID"]
+DB_SECRET_ID = os.environ.get("DB_SECRET_ID", "devops/rds-credentials")
 
 logger = logging.getLogger()
 logger.setLevel(logging.INFO)
