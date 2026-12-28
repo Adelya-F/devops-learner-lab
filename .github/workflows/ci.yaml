@@ -68,7 +68,7 @@ jobs:
 
       - name: Test Lambda handler imports - websocket-api
         run: |
-          docker run --rm --entrypoint python devops/websocket-api:test \
+          docker run --rm -e AWS_DEFAULT_REGION=$AWS_REGION --entrypoint python devops/websocket-api:test \
             -c "import app; print('websocket-api handler OK')"
 
       - name: Verify frontend
