@@ -149,18 +149,21 @@ jobs:
             # Upload to S3 and start deployment
             aws s3 cp frontend.zip "s3://${BUCKET}/${S3_KEY}" --region ${AWS_REGION}
 
-            JOB_ID=$(aws amplify create-deployment \
+            DEPLOY=$(aws amplify create-deployment \
               --app-id ${APP_ID} \
               --branch-name main \
               --region ${AWS_REGION} \
-              --query 'jobId' --output text)
+              --query '[jobId,zipUploadUrl]' --output text)
+            JOB_ID=$(echo "$DEPLOY" | cut -f1)
+            UPLOAD_URL=$(echo "$DEPLOY" | cut -f2)
+
+            # Send the zip to Amplify before starting the job
+            curl -sf -T frontend.zip "$UPLOAD_URL"
 
             aws amplify start-deployment \
               --app-id ${APP_ID} \
               --branch-name main \
               --job-id ${JOB_ID} \
-              --source-url "s3://${BUCKET}/${S3_KEY}" \
-              --source-url-type ZIP \
               --region ${AWS_REGION}
 
             echo "Frontend deployment started: ${JOB_ID}"
